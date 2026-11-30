@@ -247,4 +247,11 @@ export const strapiAPI = {
     getProducts: () => api.get('/strapi/products'),
 };
 
+/**
+ * AI Chatbot API Service
+ */
+export const chatAPI = {
+    sendMessage: (payload) => api.post('/chat', payload),
+};
+
 export default api;

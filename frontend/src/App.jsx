@@ -41,6 +41,7 @@ import { WishlistProvider } from "./Context/WishlistContext";
 import { SiteProvider } from "./Context/SiteContext";
 import { Toaster } from "react-hot-toast";
 import ScrollToTop from "./Components/Common/ScrollToTop";
+import Chatbot from "./Components/Common/Chatbot/Chatbot";
 
 function App() {
   return (
@@ -141,6 +142,7 @@ function App() {
               </Route>
             </Routes>
           </Suspense>
+          <Chatbot />
         </WishlistProvider>
       </CartProvider>
     </AuthProvider>
