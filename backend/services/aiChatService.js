@@ -6,8 +6,40 @@ const STORE_POLICIES = {
   shipping: 'Standard delivery takes 3 to 5 business days across India. Express shipping arrives in 1 to 2 business days. Orders above ₹999 qualify for Free Standard Delivery.',
   payments: 'We accept Razorpay (UPI, Google Pay, PhonePe, Debit/Credit Cards, NetBanking), Stripe, and Cash on Delivery (COD) for eligible pin codes.',
   support: 'Customer support is available Monday to Saturday, 9:00 AM - 8:00 PM IST via email at support@clothingsstore.com.',
-  sizes: 'We offer standard sizing: S (38"), M (40"), L (42"), XL (44"), and XXL (46"). Detailed size charts are available on every product page.',
+  sizes: 'We offer standard sizing: S (38"), M (40"), L (42"), XL (44"), and XXL (46"). Detailed size charts with chest, shoulder, and length measurements are available on every product page.',
   coupons: 'Active promotional coupon codes include: WELCOME10 (10% off on first order), SUPER20 (20% off on orders above ₹1000), and FREESHIP (Free shipping on orders above ₹499).'
+};
+
+// Styling & Fashion Knowledgebase
+const FASHION_KNOWLEDGE = {
+  formal: {
+    title: 'Formal & Office Styling Tips',
+    text: 'For office meetings or interviews, pair a crisp **Formal White Shirt** or **Oxford Blue Button-Down** with tailored slim trousers or chinos. Keep accessories minimal with black or brown leather shoes for a commanding, professional appearance.',
+  },
+  party: {
+    title: 'Party & Celebration Styling Tips',
+    text: 'For parties and evening celebrations, go bold! For women, our **Floral Print A-Line Midi Dress** or tiered sundresses make an unforgettable impression. For men, a fitted **Vintage Black Shirt** or smart layered blazer with dark washed jeans creates a sharp silhouette.',
+  },
+  summer: {
+    title: 'Summer & Vacation Wardrobe',
+    text: 'Stay cool and breezy in the heat with breathable 100% organic cotton and French flax linen. Our **Classic Linen Oversized Shirt** and lightweight cotton dresses offer effortless comfort under the sun.',
+  },
+  winter: {
+    title: 'Winter & Layering Tips',
+    text: 'For chilly weather, layering is key. Start with an essential crew neck tee, add an ultra-soft flannel button-down, and finish with our **Sherpa Fleece Pullover Hoodie** or winter thermal jackets.',
+  },
+  pairing: {
+    title: 'Outfit Pairing Guide',
+    text: 'Classic blue or black denim pairs seamlessly with crisp white shirts, neutral flannels, or graphic tees. For a smart-casual aesthetic, tuck a slim-fit shirt into beige chinos and finish with clean white sneakers.',
+  },
+  fabrics: {
+    title: 'Fabric & Care Advice',
+    text: 'We use premium combed cotton, French flax linen, and soft-washed denim. To preserve colors and fabric softness, machine wash in cold water with similar colors and hang dry away from direct scorching sunlight.',
+  },
+  brand: {
+    title: 'About Clothings Store',
+    text: 'Clothings Store is a modern luxury apparel destination providing ethically crafted, premium-tailored menswear, women\'s fashion, and kidswear. Every fabric is hand-selected for durability, skin comfort, and contemporary fit.',
+  }
 };
 
 /**
@@ -148,13 +180,40 @@ export async function generateChatResponse({ message, history = [], user = null 
   const isShoppingQuery = /\b(show|find|buy|product|clothes|shirt|pant|hoodie|dress|top|price|wear|outfit|recommend|look|have|stock|under|below|collection|style|men|women|kid|girls?|boys?)\b/i.test(lowerMsg);
   const isPolicyQuery = /\b(return|exchange|refund|shipping|delivery|payment|upi|cod|size|chart|measurement|support|contact|phone|coupon|discount|promo|offer)\b/i.test(lowerMsg);
 
-  // Retrieve products only when the query is about shopping/products or general exploration
-  const shouldSearchProducts = isShoppingQuery || !isPolicyQuery;
+  // Styling & Fashion Knowledge matching
+  let fashionAdvice = null;
+  if (/\b(formal|interview|office|corporate|meeting|work)\b/i.test(lowerMsg)) {
+    fashionAdvice = FASHION_KNOWLEDGE.formal;
+  } else if (/\b(party|wedding|festival|celebrat|evening|reception|birthday|night)\b/i.test(lowerMsg)) {
+    fashionAdvice = FASHION_KNOWLEDGE.party;
+  } else if (/\b(summer|beach|hot|warm|vacation|holiday|sunny)\b/i.test(lowerMsg)) {
+    fashionAdvice = FASHION_KNOWLEDGE.summer;
+  } else if (/\b(winter|cold|chilly|fleece|snow|hoodie|warmth)\b/i.test(lowerMsg)) {
+    fashionAdvice = FASHION_KNOWLEDGE.winter;
+  } else if (/\b(pair|match|wear with|matches|combination|jeans|denim|chinos)\b/i.test(lowerMsg)) {
+    fashionAdvice = FASHION_KNOWLEDGE.pairing;
+  } else if (/\b(cotton|linen|fabric|material|wash|care|dry|iron)\b/i.test(lowerMsg)) {
+    fashionAdvice = FASHION_KNOWLEDGE.fabrics;
+  } else if (/\b(who are you|about you|about store|about brand|who made|what is this)\b/i.test(lowerMsg)) {
+    fashionAdvice = FASHION_KNOWLEDGE.brand;
+  }
 
-  const [matchedProducts, matchedOrder] = await Promise.all([
+  // Retrieve products only when the query is about shopping/products or general exploration
+  const shouldSearchProducts = isShoppingQuery || Boolean(fashionAdvice) || !isPolicyQuery;
+
+  let [matchedProducts, matchedOrder] = await Promise.all([
     shouldSearchProducts ? searchProductsRAG(message, 3) : Promise.resolve([]),
     lookupOrderRAG(message, user?.id || null),
   ]);
+
+  // If fashion advice was matched but no products came from keyword search, get style-specific products
+  if (fashionAdvice && matchedProducts.length === 0) {
+    if (fashionAdvice === FASHION_KNOWLEDGE.formal) matchedProducts = await searchProductsRAG('formal shirt trousers', 3);
+    else if (fashionAdvice === FASHION_KNOWLEDGE.party) matchedProducts = await searchProductsRAG('party dress blazer', 3);
+    else if (fashionAdvice === FASHION_KNOWLEDGE.summer) matchedProducts = await searchProductsRAG('linen cotton dress', 3);
+    else if (fashionAdvice === FASHION_KNOWLEDGE.winter) matchedProducts = await searchProductsRAG('hoodie fleece flannel', 3);
+    else if (fashionAdvice === FASHION_KNOWLEDGE.pairing) matchedProducts = await searchProductsRAG('shirts t-shirts', 3);
+  }
 
   // Check if store policies answer this query
   let relevantPolicy = null;
@@ -180,6 +239,9 @@ export async function generateChatResponse({ message, history = [], user = null 
   } else if (relevantPolicy) {
     suggestedQuestions.push('Show Men\'s Collection');
     suggestedQuestions.push('Show Women\'s Dresses');
+  } else if (fashionAdvice) {
+    suggestedQuestions.push('Show Casual Styles');
+    suggestedQuestions.push('Trending Shirts');
   } else {
     suggestedQuestions.push('Trending Shirts');
     suggestedQuestions.push('Women\'s Collection');
@@ -197,12 +259,13 @@ Answer concisely, warmly, and helpfully using the provided live store context.
 LIVE CONTEXT:
 ${matchedOrder ? `Customer Order Details: ID #${matchedOrder.id}, Status: ${matchedOrder.status}, Total: ₹${matchedOrder.total_price}, Tracking: ${matchedOrder.tracking_number || 'Processing in warehouse'}, Created: ${matchedOrder.created_at}` : ''}
 ${relevantPolicy ? `Store Policy: ${relevantPolicy}` : ''}
+${fashionAdvice ? `Styling Advice Guide: ${fashionAdvice.text}` : ''}
 ${matchedProducts.length > 0 ? `Available Products in Database:\n${matchedProducts.map((p) => `- ${p.name} (₹${p.price}) in ${p.category} [Stock: ${p.stock}, Rating: ${p.rating}★]`).join('\n')}` : 'No exact product match in catalog.'}
 
 GUIDELINES:
+- You can answer ANY question the customer asks: styling advice, sizing, fashion matching, material care, order inquiries, and general friendly conversation.
 - Format response with clean markdown bullets where helpful.
 - If recommending products from the list, mention the exact price (₹).
-- Never invent fake products, inventory, or coupon codes outside the provided context.
 - Keep responses friendly, elegant, and under 3-4 sentences.
       `.trim();
 
@@ -242,6 +305,10 @@ GUIDELINES:
   // Smart Built-in E-Commerce Assistant (Zero-config instant response)
   let fallbackReply = '';
 
+  const isGreeting = /\b(hello|hi|hey|good morning|good evening|good afternoon|namaste)\b/i.test(lowerMsg);
+  const isThanks = /\b(thank you|thanks|thank u|thx|appreciate|great|awesome|helpful)\b/i.test(lowerMsg);
+  const isBye = /\b(bye|goodbye|see you|cya|take care)\b/i.test(lowerMsg);
+
   if (matchedOrder) {
     const statusText = matchedOrder.status ? matchedOrder.status.toUpperCase() : 'PROCESSING';
     fallbackReply = `Here is the status of your order **#${matchedOrder.id.slice(0, 8)}**:\n\n` +
@@ -250,16 +317,28 @@ GUIDELINES:
       `• **Items**: ${Array.isArray(matchedOrder.order_items) ? matchedOrder.order_items.length : 1} items\n` +
       (matchedOrder.tracking_number ? `• **Tracking Number**: \`${matchedOrder.tracking_number}\`\n` : '• **Tracking**: Being prepared for dispatch\n') +
       `\nYou can also view full tracking details in your [My Orders](/my-orders) page!`;
+  } else if (fashionAdvice) {
+    fallbackReply = `✨ **${fashionAdvice.title}**\n\n${fashionAdvice.text}` +
+      (matchedProducts.length > 0 ? `\n\nHere are handpicked items from our collection that match this style:` : '');
+  } else if (relevantPolicy) {
+    fallbackReply = `${relevantPolicy}\n\nWould you like me to recommend trending items from our collection?`;
+  } else if (isGreeting) {
+    fallbackReply = `Hello! 👋 Welcome to Clothings Store. I can help you discover outfits, track orders, find deals, and answer questions about sizing or returns. What are you looking for today?`;
+  } else if (isThanks) {
+    fallbackReply = `You're very welcome! 😊 Feel free to ask if you need anything else, or enjoy exploring our latest arrivals!`;
+  } else if (isBye) {
+    fallbackReply = `Goodbye! Have a fantastic day ahead. We look forward to seeing you again soon at Clothings Store! ✨`;
   } else if (matchedProducts.length > 0) {
     fallbackReply = `I found **${matchedProducts.length}** great ${matchedProducts.length === 1 ? 'option' : 'options'} tailored for you in our live catalog:\n\n` +
       matchedProducts.map((p) => `• **${p.name}** — ₹${p.price} (${p.rating}★)`).join('\n') +
       `\n\nClick any product card below to explore sizing and details!`;
-  } else if (relevantPolicy) {
-    fallbackReply = `${relevantPolicy}\n\nWould you like me to recommend trending items from our collection?`;
-  } else if (lowerMsg.includes('hello') || lowerMsg.includes('hi') || lowerMsg.includes('hey')) {
-    fallbackReply = `Hello! 👋 Welcome to Clothings Store. I can help you discover outfits, track orders, find deals, and answer questions about sizing or returns. What are you looking for today?`;
   } else {
-    fallbackReply = `I'd love to help with that! You can ask me to find specific styles (e.g. *"Show Men's shirts under ₹1200"* or *"Women's dresses"*), track your recent orders, or check our 7-day return policy.`;
+    // If query was open-ended, fetch top 3 customer favorite products
+    const trending = await searchProductsRAG('shirts dresses', 3);
+    fallbackReply = `I'd love to help with that! Here are our current top customer favorites:\n\n` +
+      trending.map((p) => `• **${p.name}** — ₹${p.price} (${p.rating}★)`).join('\n') +
+      `\n\nYou can also ask me for specific styles (e.g. *"Formal shirts"*, *"Party wear"*, *"Summer linen"*), order updates, or return policies!`;
+    matchedProducts = trending;
   }
 
   return {
