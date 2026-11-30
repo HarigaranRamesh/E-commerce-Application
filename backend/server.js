@@ -11,6 +11,7 @@ import couponRoutes from './routes/couponRoutes.js';
 import paymentRoutes from './routes/paymentRoutes.js';
 import analyticsRoutes from './routes/analyticsRoutes.js';
 import strapiRoutes from './routes/strapiRoutes.js';
+import chatRoutes from './routes/chatRoutes.js';
 import seedAdmin from './utils/seeder.js';
 
 dotenv.config();
@@ -42,6 +43,7 @@ app.use('/api/payment', paymentRoutes);
 app.use('/api/payments', paymentRoutes);
 app.use('/api/analytics', analyticsRoutes);
 app.use('/api/strapi', strapiRoutes);
+app.use('/api/chat', chatRoutes);
 
 // Root route
 app.get('/', (req, res) => {
