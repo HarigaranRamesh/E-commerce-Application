@@ -176,7 +176,39 @@ export async function lookupOrderRAG(userMessage, userId = null) {
  * Step 3: AUGMENTATION & GENERATION - Build context and generate the response
  */
 export async function generateChatResponse({ message, history = [], user = null }) {
-  const lowerMsg = (message || '').toLowerCase();
+  const lowerMsg = (message || '').toLowerCase().trim();
+
+  // Guardrail 1: Profanity, Abusive Language, and Insults
+  const isAbusive = /\b(fuck|f\*\*k|fck|fuk|shit|bitch|bastard|asshole|idiot|stupid|dumb|shut up|get lost|fuck off|f off|crap|dick|piss off|trash|garbage)\b/i.test(lowerMsg);
+  if (isAbusive) {
+    return {
+      reply: "I'm here to assist you with a pleasant and helpful shopping experience. Let's keep our conversation respectful! 😊 How can I help you with our clothing collection, sizing, or orders?",
+      products: [],
+      suggestedQuestions: ["Show Trending Shirts", "Women's Dresses", "7-Day Return Policy"],
+    };
+  }
+
+  // Guardrail 2: Gibberish or Keyboard Mash (e.g. "asdfghjk", "zzzzzzzz")
+  const cleanTokens = lowerMsg.replace(/[^a-z0-9]/g, '');
+  const isGibberish = (cleanTokens.length > 5 && !/[aeiouy]/i.test(cleanTokens)) || /(.)\1{4,}/.test(cleanTokens);
+  if (isGibberish) {
+    return {
+      reply: "I didn't quite catch that! Could you please rephrase your question or tap one of the quick options below?",
+      products: [],
+      suggestedQuestions: ["Trending Shirts", "Women's Collection", "Shipping & Delivery"],
+    };
+  }
+
+  // Guardrail 3: Out of Domain (Coding, Politics, Homework, Recipes)
+  const isOutOfDomain = /\b(code|coding|python|javascript|react|programming|homework|math|calculate|prime minister|president|capital of|movie|song|actor|recipe|cook)\b/i.test(lowerMsg);
+  if (isOutOfDomain) {
+    return {
+      reply: "I specialize specifically in fashion styling, outfit recommendations, order tracking, and store policies for **Clothings Store**. While I can't assist with general trivia or technical tasks, I'd love to help you find your next great outfit! 👔👗",
+      products: [],
+      suggestedQuestions: ["Show Men's Shirts", "Women's Dresses", "Kids' Collection"],
+    };
+  }
+
   const isShoppingQuery = /\b(show|find|buy|product|clothes|shirt|pant|hoodie|dress|top|price|wear|outfit|recommend|look|have|stock|under|below|collection|style|men|women|kid|girls?|boys?)\b/i.test(lowerMsg);
   const isPolicyQuery = /\b(return|exchange|refund|shipping|delivery|payment|upi|cod|size|chart|measurement|support|contact|phone|coupon|discount|promo|offer)\b/i.test(lowerMsg);
 
@@ -332,13 +364,17 @@ GUIDELINES:
     fallbackReply = `I found **${matchedProducts.length}** great ${matchedProducts.length === 1 ? 'option' : 'options'} tailored for you in our live catalog:\n\n` +
       matchedProducts.map((p) => `• **${p.name}** — ₹${p.price} (${p.rating}★)`).join('\n') +
       `\n\nClick any product card below to explore sizing and details!`;
-  } else {
-    // If query was open-ended, fetch top 3 customer favorite products
+  } else if (isShoppingQuery || /\b(collection|clothes|clothing|bestseller|popular|recommend|catalog|shop)\b/i.test(lowerMsg)) {
     const trending = await searchProductsRAG('shirts dresses', 3);
-    fallbackReply = `I'd love to help with that! Here are our current top customer favorites:\n\n` +
+    fallbackReply = `Here are some of our current customer favorite bestsellers:\n\n` +
       trending.map((p) => `• **${p.name}** — ₹${p.price} (${p.rating}★)`).join('\n') +
-      `\n\nYou can also ask me for specific styles (e.g. *"Formal shirts"*, *"Party wear"*, *"Summer linen"*), order updates, or return policies!`;
+      `\n\nClick any card below to explore sizes, or tell me what specific style you're looking for!`;
     matchedProducts = trending;
+  } else {
+    fallbackReply = `I'm your personal AI stylist and shopping assistant at **Clothings Store**! ✨\n\nI can help you discover outfits, explore our collections (Men's, Women's, Kids), track your orders, or check our store policies. How can I help you today?`;
+    matchedProducts = [];
+    suggestedQuestions.length = 0;
+    suggestedQuestions.push("👕 Men's Shirts", "👗 Women's Dresses", "🚚 Shipping & Delivery", "🔄 7-Day Returns");
   }
 
   return {
